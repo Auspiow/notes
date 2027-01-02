@@ -1,4 +1,4 @@
-name: Deploy MkDocs to GitHub Pages
+name: Deploy MkDocs to Aliyun ECS and GitHub Pages
 
 on:
   push:
@@ -42,6 +42,30 @@ jobs:
 
       - name: Build MkDocs site
         run: mkdocs build --strict
+
+      - name: Configure SSH for Aliyun ECS
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.ECS_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ECS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy to Aliyun ECS
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f site/index.html
+          rsync -avz --delete \
+            -e "ssh -i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes" \
+            site/ \
+            deploy@47.111.38.134:/var/www/notes/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
